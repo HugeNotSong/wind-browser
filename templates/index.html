@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wind Browser - 风浏览器</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- 登录界面 -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-container">
+            <div class="login-header">
+                <i class="fas fa-folder-open login-icon"></i>
+                <h2>Wind Browser</h2>
+                <p>风浏览器 - 局域网文件共享</p>
+            </div>
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="loginUsername">用户名</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-user"></i>
+                        <input type="text" id="loginUsername" autocomplete="off" placeholder="请输入用户名">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">密码</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="loginPassword" autocomplete="new-password" placeholder="请输入密码">
+                        <button type="button" class="toggle-password" onclick="togglePassword()">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="loginError" class="error-message hidden"></div>
+                <button type="submit" class="btn-login">
+                    <i class="fas fa-sign-in-alt"></i> 登录
+                </button>
+            </form>
+            <div class="login-footer">
+                <p>默认账号: user / user</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp" class="app-container hidden">
+        <!-- 头部导航 -->
+        <header class="header">
+            <div class="header-left">
+                <button id="backBtn" class="btn-icon" title="返回上级">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h1 class="app-title">
+                    <i class="fas fa-folder-open"></i>
+                    Wind Browser
+                </h1>
+            </div>
+            <div class="header-right">
+                <button id="refreshBtn" class="btn-icon" title="刷新">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+                <button id="serverInfoBtn" class="btn-icon" title="服务器信息">
+                    <i class="fas fa-info-circle"></i>
+                </button>
+                <!-- 用户头像 -->
+                <div class="user-menu">
+                    <button id="userAvatarBtn" class="user-avatar-btn" title="用户设置">
+                        <div id="userAvatar" class="user-avatar">
+                            <i class="fas fa-user"></i>
+                        </div>
+                    </button>
+                    <div id="userDropdown" class="user-dropdown hidden">
+                        <div class="user-info">
+                            <span id="dropdownUsername">user</span>
+                        </div>
+                        <ul>
+                            <li onclick="openUserSettings()">
+                                <i class="fas fa-cog"></i> 用户设置
+                            </li>
+                            <li onclick="logout()">
+                                <i class="fas fa-sign-out-alt"></i> 退出登录
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 面包屑导航 -->
+        <nav class="breadcrumb" id="breadcrumb">
+            <span class="breadcrumb-item" data-path="">
+                <i class="fas fa-home"></i> 根目录
+            </span>
+        </nav>
+
+        <!-- 搜索栏 -->
+        <div class="search-bar">
+            <div class="search-input-wrapper">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="搜索文件...">
+            </div>
+        </div>
+
+        <!-- 文件列表 -->
+        <main class="file-list-container">
+            <div id="fileList" class="file-list">
+                <!-- 文件列表将在这里动态生成 -->
+            </div>
+            <div id="emptyState" class="empty-state hidden">
+                <i class="fas fa-folder-open"></i>
+                <p>此文件夹为空</p>
+            </div>
+            <div id="loadingState" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>加载中...</p>
+            </div>
+        </main>
+
+        <!-- 底部播放器栏 -->
+        <div id="mediaPlayerBar" class="media-player-bar hidden">
+            <div class="player-info">
+                <span id="playerFileName">文件名</span>
+            </div>
+            <div class="player-controls">
+                <button id="playerPrev" class="btn-icon"><i class="fas fa-step-backward"></i></button>
+                <button id="playerPlayPause" class="btn-icon btn-play"><i class="fas fa-play"></i></button>
+                <button id="playerNext" class="btn-icon"><i class="fas fa-step-forward"></i></button>
+            </div>
+            <button id="playerClose" class="btn-icon"><i class="fas fa-times"></i></button>
+        </div>
+    </div>
+
+    <!-- 用户设置模态框 -->
+    <div id="userSettingsModal" class="modal hidden">
+        <div class="modal-content settings-modal-content">
+            <div class="modal-header">
+                <h3>用户设置</h3>
+                <button class="btn-close" onclick="closeUserSettings()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="settings-content">
+                <!-- 头像设置 -->
+                <div class="settings-section">
+                    <h4><i class="fas fa-user-circle"></i> 头像设置</h4>
+                    <div class="avatar-settings">
+                        <div id="settingsAvatar" class="settings-avatar">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div class="avatar-options">
+                            <p>选择头像颜色:</p>
+                            <div class="color-picker">
+                                <button class="color-option" style="background: #667eea" onclick="setAvatarColor('#667eea')"></button>
+                                <button class="color-option" style="background: #f093fb" onclick="setAvatarColor('#f093fb')"></button>
+                                <button class="color-option" style="background: #4facfe" onclick="setAvatarColor('#4facfe')"></button>
+                                <button class="color-option" style="background: #43e97b" onclick="setAvatarColor('#43e97b')"></button>
+                                <button class="color-option" style="background: #fa709a" onclick="setAvatarColor('#fa709a')"></button>
+                                <button class="color-option" style="background: #fee140" onclick="setAvatarColor('#fee140')"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 账户设置 -->
+                <div class="settings-section">
+                    <h4><i class="fas fa-key"></i> 账户设置</h4>
+                    <form id="settingsForm" class="settings-form">
+                        <div class="form-group">
+                            <label for="settingsUsername">新用户名</label>
+                            <input type="text" id="settingsUsername" placeholder="留空则不修改">
+                        </div>
+                        <div class="form-group">
+                            <label for="settingsCurrentPassword">当前密码 <span class="required">*</span></label>
+                            <input type="password" id="settingsCurrentPassword" placeholder="请输入当前密码" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="settingsNewPassword">新密码</label>
+                            <input type="password" id="settingsNewPassword" placeholder="留空则不修改" autocomplete="new-password">
+                        </div>
+                        <div id="settingsError" class="error-message hidden"></div>
+                        <div id="settingsSuccess" class="success-message hidden"></div>
+                        <button type="submit" class="btn-save">
+                            <i class="fas fa-save"></i> 保存更改
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 音频播放器 -->
+    <audio id="audioPlayer" preload="metadata"></audio>
+
+    <!-- 视频播放器模态框 -->
+    <div id="videoModal" class="modal hidden">
+        <div class="modal-content video-modal-content">
+            <div class="modal-header">
+                <h3 id="videoTitle">视频播放</h3>
+                <button class="btn-close" onclick="closeVideoModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="video-container">
+                <video id="videoPlayer" controls preload="metadata">
+                    <source src="" type="">
+                    您的浏览器不支持视频播放。
+                </video>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF查看器模态框 -->
+    <div id="pdfModal" class="modal hidden">
+        <div class="modal-content pdf-modal-content">
+            <div class="modal-header">
+                <h3 id="pdfTitle">PDF查看</h3>
+                <div class="pdf-controls">
+                    <button id="pdfPrev" class="btn-icon"><i class="fas fa-chevron-left"></i></button>
+                    <span id="pdfPageNum">1 / 1</span>
+                    <button id="pdfNext" class="btn-icon"><i class="fas fa-chevron-right"></i></button>
+                    <button id="pdfZoomOut" class="btn-icon"><i class="fas fa-minus"></i></button>
+                    <button id="pdfZoomIn" class="btn-icon"><i class="fas fa-plus"></i></button>
+                </div>
+                <button class="btn-close" onclick="closePdfModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="pdf-container">
+                <canvas id="pdfCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文本预览模态框 -->
+    <div id="textModal" class="modal hidden">
+        <div class="modal-content text-modal-content">
+            <div class="modal-header">
+                <h3 id="textTitle">文本预览</h3>
+                <button class="btn-close" onclick="closeTextModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="text-container">
+                <pre id="textContent"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片预览模态框 -->
+    <div id="imageModal" class="modal hidden">
+        <div class="modal-content image-modal-content">
+            <button class="btn-close image-close" onclick="closeImageModal()">
+                <i class="fas fa-times"></i>
+            </button>
+            <div class="image-container">
+                <img id="imagePreview" src="" alt="图片预览">
+            </div>
+        </div>
+    </div>
+
+    <!-- 服务器信息模态框 -->
+    <div id="serverInfoModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>服务器信息</h3>
+                <button class="btn-close" onclick="closeServerInfoModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="server-info-content">
+                <div class="info-item">
+                    <span class="info-label">服务器地址:</span>
+                    <span id="serverIp" class="info-value"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">端口:</span>
+                    <span id="serverPort" class="info-value"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">访问URL:</span>
+                    <span id="serverUrl" class="info-value"></span>
+                </div>
+                <div class="qr-code-container">
+                    <p>扫描二维码访问:</p>
+                    <div id="qrcode"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 操作菜单 -->
+    <div id="contextMenu" class="context-menu hidden">
+        <ul>
+            <li data-action="open"><i class="fas fa-eye"></i> 打开</li>
+            <li data-action="download"><i class="fas fa-download"></i> 下载</li>
+            <li data-action="preview"><i class="fas fa-play-circle"></i> 预览</li>
+        </ul>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
